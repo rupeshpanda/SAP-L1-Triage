@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Triage — SAP L1 Support Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #fafaf9;
+    color: #1c1917;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .display-font { font-family: 'Fraunces', Georgia, serif; font-optical-sizing: auto; }
+  .mono-font { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .animate-slide-in { animation: slideIn 0.4s ease-out forwards; }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+  .pulse-dot { animation: pulse-dot 1.4s ease-in-out infinite; }
+
+  /* Header */
+  header {
+    border-bottom: 1px solid #e7e5e4;
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(8px);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    background: #1c1917;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-icon svg { width: 20px; height: 20px; stroke: #fafaf9; fill: none; stroke-width: 2; }
+  .brand-name { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+  .brand-sub { font-size: 12px; color: #78716c; margin-top: -2px; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #78716c; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
+
+  /* Scenario row */
+  .scenario-row {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 32px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .scenario-label {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #78716c;
+    margin-bottom: 6px;
+  }
+  .scenario-title { font-size: 18px; color: #1c1917; }
+
+  .run-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 20px;
+    border-radius: 9999px;
+    background: #1c1917;
+    color: #fafaf9;
+    border: none;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .run-btn:hover { background: #44403c; }
+  .run-btn:disabled {
+    background: #e7e5e4;
+    color: #a8a29e;
+    cursor: not-allowed;
+  }
+  .run-btn svg { width: 14px; height: 14px; fill: currentColor; }
+
+  /* Main layout */
+  .main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 32px 64px;
+  }
+  .panels {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 24px;
+  }
+
+  /* Chat panel */
+  .panel {
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 600px;
+  }
+  .panel-chat { background: white; border: 1px solid #e7e5e4; }
+  .panel-reasoning { background: #1c1917; border: 1px solid #1c1917; color: #f5f5f4; }
+
+  .panel-header {
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-chat .panel-header { border-bottom: 1px solid #f5f5f4; }
+  .panel-reasoning .panel-header { border-bottom: 1px solid #292524; }
+
+  .panel-header-label {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #78716c;
+  }
+  .ticket-id { font-size: 11px; color: #a8a29e; }
+
+  .panel-body {
+    flex: 1;
+    padding: 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Empty state */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 80px 0;
+  }
+  .empty-inner { max-width: 280px; }
+  .empty-icon {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    background: #f5f5f4;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+  }
+  .empty-icon svg { width: 16px; height: 16px; fill: #a8a29e; }
+  .empty-text { font-size: 14px; color: #78716c; line-height: 1.6; }
+  .empty-text strong { color: #44403c; font-weight: 500; }
+
+  .panel-reasoning .empty-state { color: #57534e; }
+  .panel-reasoning .empty-text { color: #78716c; }
+
+  /* User message */
+  .msg-user-wrap { display: flex; justify-content: flex-end; }
+  .msg-user {
+    max-width: 85%;
+  }
+  .msg-user-bubble {
+    background: #1c1917;
+    color: #fafaf9;
+    padding: 12px 16px;
+    border-radius: 16px 16px 6px 16px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .msg-meta {
+    font-size: 11px;
+    color: #a8a29e;
+    margin-top: 6px;
+    text-align: right;
+  }
+
+  /* Agent message */
+  .msg-agent-wrap { display: flex; justify-content: flex-start; }
+  .msg-agent { max-width: 85%; display: flex; align-items: flex-start; gap: 10px; }
+  .msg-agent-avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: #1c1917;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .msg-agent-avatar svg { width: 14px; height: 14px; stroke: #fafaf9; fill: none; stroke-width: 2.5; }
+  .msg-agent-bubble {
+    background: #f5f5f4;
+    color: #1c1917;
+    padding: 12px 16px;
+    border-radius: 16px 16px 16px 6px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .msg-agent .msg-meta { text-align: left; }
+
+  /* Final card */
+  .final-card {
+    border: 1px solid #6ee7b7;
+    background: rgba(236, 253, 245, 0.4);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .final-card-header {
+    padding: 12px 20px;
+    background: rgba(209, 250, 229, 0.4);
+    border-bottom: 1px solid #a7f3d0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .final-card-header svg { width: 16px; height: 16px; stroke: #047857; fill: none; stroke-width: 2; }
+  .final-card-title {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #44403c;
+    font-weight: 500;
+  }
+  .final-card-body {
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .final-card-row {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 12px;
+  }
+  .final-card-label {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #78716c;
+    padding-top: 2px;
+  }
+  .final-card-value { color: #292524; line-height: 1.6; }
+
+  /* Reasoning steps */
+  .step { display: flex; flex-direction: column; }
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .step-icon {
+    width: 20px; height: 20px;
+    border-radius: 4px;
+    background: #292524;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step-icon svg { width: 12px; height: 12px; stroke: #d6d3d1; fill: none; stroke-width: 2; }
+  .step-num { color: #a8a29e; }
+  .step-sep { color: #57534e; }
+  .step-narration { color: #78716c; }
+  .step-body {
+    margin-left: 28px;
+    background: rgba(41, 37, 36, 0.6);
+    border: 1px solid #292524;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .step-tool-name {
+    padding: 8px 12px;
+    border-bottom: 1px solid #292524;
+    background: rgba(41, 37, 36, 0.6);
+    font-size: 12px;
+    color: #fbbf24;
+  }
+  .step-content { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .step-section-label {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #57534e;
+    margin-bottom: 4px;
+  }
+  .step-pre {
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.6;
+  }
+  .step-pre-input { color: #d6d3d1; }
+  .step-pre-output { color: rgba(167, 243, 208, 0.9); }
+
+  .reasoning-thinking {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: #a8a29e;
+  }
+  .reasoning-thinking-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #fbbf24;
+  }
+
+  .complete-row {
+    margin-left: 28px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #a8a29e;
+    padding-top: 8px;
+  }
+  .complete-row svg { width: 14px; height: 14px; stroke: #34d399; fill: none; stroke-width: 2; }
+
+  /* Footer */
+  .footer { margin-top: 32px; text-align: center; }
+  .footer-text { font-size: 11px; color: #a8a29e; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="brand-name display-font">Triage</div>
+        <div class="brand-sub">SAP L1 Support Agent</div>
+      </div>
+    </div>
+    <div class="status">
+      <span class="status-dot pulse-dot"></span>
+      <span class="mono-font">online</span>
+    </div>
+  </div>
+</header>
+
+<div class="scenario-row">
+  <div>
+    <div class="scenario-label mono-font">Scenario</div>
+    <div class="scenario-title display-font">Transaction authorization request</div>
+  </div>
+  <button class="run-btn" id="runBtn">
+    <svg viewBox="0 0 24 24"><path d="M5 3l14 9-14 9V3z"/></svg>
+    <span id="runBtnText">Run scenario</span>
+  </button>
+</div>
+
+<div class="main">
+  <div class="panels">
+
+    <!-- Chat panel -->
+    <div class="panel panel-chat">
+      <div class="panel-header">
+        <span class="panel-header-label mono-font">Conversation</span>
+        <span class="ticket-id mono-font hidden" id="ticketId">ticket #SD-4827</span>
+      </div>
+      <div class="panel-body" id="chatBody">
+        <div class="empty-state" id="chatEmpty">
+          <div class="empty-inner">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24"><path d="M5 3l14 9-14 9V3z"/></svg>
+            </div>
+            <div class="empty-text">Click <strong>Run scenario</strong> to see how Triage handles a real SAP L1 ticket.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reasoning panel -->
+    <div class="panel panel-reasoning">
+      <div class="panel-header">
+        <span class="panel-header-label mono-font">Agent reasoning</span>
+        <span class="reasoning-thinking mono-font hidden" id="thinkingIndicator">
+          <span class="reasoning-thinking-dot pulse-dot"></span>
+          thinking
+        </span>
+      </div>
+      <div class="panel-body" id="reasoningBody">
+        <div class="empty-state" id="reasoningEmpty">
+          <div class="empty-inner">
+            <div class="empty-text">Tool calls and decisions will appear here as Triage works.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    <div class="footer-text mono-font">Triage · narrow agent for SAP L1 access tickets</div>
+  </div>
+</div>
+
+<script>
+const scenario = {
+  userMessage: "I'm trying to run ME23N to look at a purchase order and I'm getting 'You are not authorized for transaction ME23N.' I need this to do my job.",
+  steps: [
+    {
+      tool: "analyze_authorization_error",
+      iconPath: "M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z",
+      input: { user_complaint: "Cannot run ME23N — authorization error" },
+      output: { object: "S_TCODE", field: "TCD", value: "ME23N", type: "transaction-level" },
+      narration: "Diagnosing the authorization failure"
+    },
+    {
+      tool: "get_user_context",
+      iconPath: "M12 12a5 5 0 100-10 5 5 0 000 10zM3 22a9 9 0 0118 0",
+      input: { user_id: "SCHEN" },
+      output: { name: "Sarah Chen", department: "Procurement", manager: "M. Patel", existing_roles: ["Z_MM_BASE", "Z_GENERAL_USER"] },
+      narration: "Loading user profile and current access"
+    },
+    {
+      tool: "find_roles_containing_authorization",
+      iconPath: "M4 7c0-1.5 3.5-3 8-3s8 1.5 8 3v10c0 1.5-3.5 3-8 3s-8-1.5-8-3V7zM4 7c0 1.5 3.5 3 8 3s8-1.5 8-3M4 12c0 1.5 3.5 3 8 3s8-1.5 8-3",
+      input: { object: "S_TCODE", value: "ME23N" },
+      output: [
+        { role: "Z_MM_PO_DISPLAY", risk: "low", scope: "display only" },
+        { role: "Z_MM_PO_CHANGE", risk: "medium", scope: "create/change" },
+        { role: "Z_MM_BUYER_FULL", risk: "high", scope: "full lifecycle" }
+      ],
+      narration: "Matching roles to authorization requirement"
+    },
+    {
+      tool: "draft_access_request",
+      iconPath: "M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zM14 2v6h6M16 13H8M16 17H8M10 9H8",
+      input: { role: "Z_MM_PO_DISPLAY", justification: "auto-generated" },
+      output: "Request drafted",
+      narration: "Drafting minimum-privilege access request"
+    }
+  ],
+  finalCard: {
+    title: "Access Request Drafted",
+    rows: [
+      ["Requesting User", "Sarah Chen (SCHEN)"],
+      ["Target Role", "Z_MM_PO_DISPLAY"],
+      ["Justification", "User requires display access to purchase orders to perform procurement analyst duties. Display-only role recommended over change role per minimum-privilege principle."],
+      ["Approver", "M. Patel (Procurement Manager)"],
+      ["Risk", "Low"],
+      ["Reasoning", "User stated they need to view purchase orders. Display-only role grants required access without change capability."]
+    ]
+  },
+  agentReply: "I diagnosed this as a transaction-level authorization issue. You're missing S_TCODE access for ME23N. I've drafted a request for Z_MM_PO_DISPLAY, which is the minimum-privilege role that grants what you need. Your manager M. Patel can approve."
+};
+
+const runBtn = document.getElementById('runBtn');
+const runBtnText = document.getElementById('runBtnText');
+const chatBody = document.getElementById('chatBody');
+const chatEmpty = document.getElementById('chatEmpty');
+const reasoningBody = document.getElementById('reasoningBody');
+const reasoningEmpty = document.getElementById('reasoningEmpty');
+const thinkingIndicator = document.getElementById('thinkingIndicator');
+const ticketId = document.getElementById('ticketId');
+
+let timeouts = [];
+let hasRun = false;
+
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[c]);
+}
+
+function reset() {
+  timeouts.forEach(clearTimeout);
+  timeouts = [];
+  chatEmpty.classList.add('hidden');
+  reasoningEmpty.classList.add('hidden');
+  ticketId.classList.remove('hidden');
+  // Clear all dynamic content
+  Array.from(chatBody.children).forEach(c => { if (c.id !== 'chatEmpty') c.remove(); });
+  Array.from(reasoningBody.children).forEach(c => { if (c.id !== 'reasoningEmpty') c.remove(); });
+}
+
+function appendUserMessage() {
+  const html = `
+    <div class="msg-user-wrap animate-slide-in">
+      <div class="msg-user">
+        <div class="msg-user-bubble">${escapeHTML(scenario.userMessage)}</div>
+        <div class="msg-meta mono-font">Sarah Chen · business user · just now</div>
+      </div>
+    </div>
+  `;
+  chatBody.insertAdjacentHTML('beforeend', html);
+}
+
+function appendReasoningStep(i) {
+  const step = scenario.steps[i];
+  const outputStr = typeof step.output === 'string'
+    ? escapeHTML(step.output)
+    : escapeHTML(JSON.stringify(step.output, null, 2));
+  const inputStr = escapeHTML(JSON.stringify(step.input, null, 2));
+  const html = `
+    <div class="step animate-slide-in">
+      <div class="step-header">
+        <div class="step-icon">
+          <svg viewBox="0 0 24 24"><path d="${step.iconPath}" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <span class="step-num mono-font">step ${i + 1}</span>
+        <span class="step-sep">·</span>
+        <span class="step-narration">${escapeHTML(step.narration)}</span>
+      </div>
+      <div class="step-body">
+        <div class="step-tool-name mono-font">${escapeHTML(step.tool)}()</div>
+        <div class="step-content">
+          <div>
+            <div class="step-section-label mono-font">input</div>
+            <pre class="step-pre step-pre-input mono-font">${inputStr}</pre>
+          </div>
+          <div>
+            <div class="step-section-label mono-font">output</div>
+            <pre class="step-pre step-pre-output mono-font">${outputStr}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  reasoningBody.insertAdjacentHTML('beforeend', html);
+  reasoningBody.scrollTop = reasoningBody.scrollHeight;
+}
+
+function appendAgentReply() {
+  const html = `
+    <div class="msg-agent-wrap animate-slide-in">
+      <div class="msg-agent">
+        <div class="msg-agent-avatar">
+          <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <div class="msg-agent-bubble">${escapeHTML(scenario.agentReply)}</div>
+          <div class="msg-meta mono-font">triage · resolved in 47s</div>
+        </div>
+      </div>
+    </div>
+  `;
+  chatBody.insertAdjacentHTML('beforeend', html);
+}
+
+function appendFinalCard() {
+  const rowsHTML = scenario.finalCard.rows.map(([label, value]) => `
+    <div class="final-card-row">
+      <div class="final-card-label mono-font">${escapeHTML(label)}</div>
+      <div class="final-card-value">${escapeHTML(value)}</div>
+    </div>
+  `).join('');
+  const html = `
+    <div class="animate-slide-in" style="padding-top: 8px;">
+      <div class="final-card">
+        <div class="final-card-header">
+          <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14M22 4L12 14.01l-3-3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="final-card-title mono-font">${escapeHTML(scenario.finalCard.title)}</span>
+        </div>
+        <div class="final-card-body">${rowsHTML}</div>
+      </div>
+    </div>
+  `;
+  chatBody.insertAdjacentHTML('beforeend', html);
+}
+
+function appendCompleteRow() {
+  const html = `
+    <div class="complete-row animate-slide-in">
+      <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14M22 4L12 14.01l-3-3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="mono-font">complete · ${scenario.steps.length} tool calls · ~47s</span>
+    </div>
+  `;
+  reasoningBody.insertAdjacentHTML('beforeend', html);
+}
+
+function run() {
+  reset();
+  runBtn.disabled = true;
+  thinkingIndicator.classList.remove('hidden');
+  hasRun = true;
+  runBtnText.textContent = 'Run again';
+
+  // User message immediately
+  appendUserMessage();
+
+  // Steps fade in
+  scenario.steps.forEach((_, i) => {
+    const t = setTimeout(() => appendReasoningStep(i), 700 + i * 1100);
+    timeouts.push(t);
+  });
+
+  // Final reply + card
+  const finalT = setTimeout(() => {
+    appendAgentReply();
+    appendFinalCard();
+    appendCompleteRow();
+    thinkingIndicator.classList.add('hidden');
+    runBtn.disabled = false;
+  }, 700 + scenario.steps.length * 1100 + 400);
+  timeouts.push(finalT);
+}
+
+runBtn.addEventListener('click', run);
+</script>
+
+</body>
+</html>
